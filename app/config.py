@@ -28,7 +28,7 @@ class BaseConfig:
 
 class DevelopmentConfig(BaseConfig):
     DEBUG = True
-    DATABASE_FALLBACK = "sqlite:///inventory_dev.db"
+    DATABASE_FALLBACK = "sqlite:///dev.db"
 
 
 class TestingConfig(BaseConfig):

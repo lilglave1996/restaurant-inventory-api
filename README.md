@@ -68,8 +68,12 @@ Use the generated value for JWT_SECRET in your local
 For local development, configure DATABASE_URL as:
 
 ```dotenv
-DATABASE_URL=sqlite:///inventory_dev.db
+DATABASE_URL=sqlite:///dev.db
 ```
+
+Flask-SQLAlchemy resolves relative SQLite database paths
+inside the Flask instance directory. Therefore,
+sqlite:///dev.db points to instance/dev.db.
 
 The development configuration falls back to this SQLite
 database when DATABASE_URL is not provided. Testing and
