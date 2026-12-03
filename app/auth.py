@@ -1,7 +1,9 @@
 import re
+import jwt
 
-from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
+from datetime import datetime, timedelta, timezone
+from flask import Blueprint, current_app,  jsonify, request
+from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -77,3 +79,60 @@ def register():
         "email": user.email,
         "created_at": user.created_at.isoformat() + "Z"
     }), 201
+@auth_bp.post("/login")
+def login():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "A valid JSON object is required"
+        }), 400
+
+    email = data.get("email")
+    password = data.get("password")
+
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({"error": "Email is required"}), 400
+
+    if not isinstance(password, str) or not password.strip():
+        return jsonify({"error": "Password is required"}), 400
+
+    email = email.strip().lower()
+
+    if len(email) > 254 or len(password) > 128:
+        return jsonify({
+            "error": "Invalid email or password"
+        }), 401
+
+    user = db.session.execute(
+        db.select(User).where(User.email == email)
+    ).scalar_one_or_none()
+
+    if user is None or not check_password_hash(
+        user.password_hash, password
+    ):
+        return jsonify({
+            "error": "Invalid email or password"
+        }), 401
+
+    secret = current_app.config["JWT_SECRET"]
+    lifetime = current_app.config["JWT_EXPIRATION_MINUTES"]
+
+    if not secret:
+        raise RuntimeError("JWT_SECRET is required")
+
+    payload = {
+        "sub": str(user.id),
+        "role": "user",
+        "exp": datetime.now(timezone.utc) + timedelta(
+            minutes=lifetime
+        )
+    }
+
+    token = jwt.encode(
+        payload,
+        secret,
+        algorithm="HS256"
+    )
+
+    return jsonify({"token": token}), 200

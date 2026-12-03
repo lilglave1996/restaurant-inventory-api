@@ -8,6 +8,7 @@ class BaseConfig:
     TESTING = False
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DATABASE_FALLBACK = None
+    JWT_EXPIRATION_MINUTES = 60
 
     @classmethod
     def init_app(cls, app):
