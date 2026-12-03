@@ -20,6 +20,9 @@ def create_app(config_name="development"):
     config_class.init_app(app)
 
     db.init_app(app)
+
+    from app import models
+
     migrate.init_app(app, db)
 
     app.register_blueprint(inventory_bp)
