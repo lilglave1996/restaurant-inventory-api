@@ -3,6 +3,7 @@ from flask import Flask
 from app.config import CONFIG_MAP
 from app.extensions import db, migrate
 from app.inventory import inventory_bp
+from app.health import health_bp
 
 
 def create_app(config_name="development"):
@@ -22,5 +23,6 @@ def create_app(config_name="development"):
     migrate.init_app(app, db)
 
     app.register_blueprint(inventory_bp)
+    app.register_blueprint(health_bp)
 
     return app
