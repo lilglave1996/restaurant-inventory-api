@@ -1,0 +1,79 @@
+import re
+
+from flask import Blueprint, jsonify, request
+from werkzeug.security import generate_password_hash
+from sqlalchemy.exc import IntegrityError
+
+from app.extensions import db
+from app.models import User
+
+
+auth_bp = Blueprint("auth", __name__)
+
+
+@auth_bp.post("/register")
+def register():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "A valid JSON object is required"}), 400
+
+    email = data.get("email")
+    password = data.get("password")
+
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({"error": "Email is required"}), 400
+
+    if not isinstance(password, str) or not password.strip():
+        return jsonify({"error": "Password is required"}), 400
+
+    email = email.strip().lower()
+
+    if not 3 <= len(email) <= 254:
+        return jsonify({
+            "error": "Email must be between 3 and 254 characters"
+        }), 400
+
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return jsonify({"error": "Invalid email format"}), 400
+
+    if not 15 <= len(password) <= 128:
+        return jsonify({
+            "error": "Password must be between 15 and 128 characters"
+        }), 400
+
+    existing_user = db.session.execute(
+        db.select(User).where(User.email == email)
+    ).scalar_one_or_none()
+
+    if existing_user is not None:
+        return jsonify({"error": "Email already registered"}), 409
+
+    user = User(
+        email=email,
+        password_hash=generate_password_hash(password)
+    )
+
+    db.session.add(user)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+
+        existing_user = db.session.execute(
+            db.select(User).where(User.email == email)
+        ).scalar_one_or_none()
+
+        if existing_user is not None:
+            return jsonify({"error": "Email already registered"}), 409
+
+        raise
+
+    db.session.refresh(user)
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at.isoformat() + "Z"
+    }), 201
