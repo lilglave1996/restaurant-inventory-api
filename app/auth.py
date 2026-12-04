@@ -1,8 +1,9 @@
 import re
 import jwt
 
+from functools import wraps
 from datetime import datetime, timedelta, timezone
-from flask import Blueprint, current_app,  jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
@@ -11,6 +12,52 @@ from app.models import User
 
 
 auth_bp = Blueprint("auth", __name__)
+def require_auth(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        authorization = request.headers.get(
+            "Authorization", ""
+        )
+
+        parts = authorization.split()
+
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            return jsonify({
+                "error": "Unauthorized"
+            }), 401
+
+        token = parts[1]
+
+        secret = current_app.config["JWT_SECRET"]
+
+        if not secret:
+            raise RuntimeError("JWT_SECRET is required")
+
+        try:
+            payload = jwt.decode(
+                token,
+                secret,
+                algorithms=["HS256"],
+                options={
+                    "require": ["sub", "role", "exp"]
+                }
+            )
+
+            user_id = int(payload["sub"])
+
+            if user_id <= 0:
+                raise ValueError("Invalid user ID")
+
+        except (jwt.InvalidTokenError, ValueError, TypeError):
+            return jsonify({
+                "error": "Unauthorized"
+            }), 401
+
+        g.current_user_id = user_id
+
+        return view(*args, **kwargs)
+
+    return wrapped
 
 
 @auth_bp.post("/register")
