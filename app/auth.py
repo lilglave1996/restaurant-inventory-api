@@ -170,7 +170,7 @@ def login():
 
     payload = {
         "sub": str(user.id),
-        "role": "user",
+        "role": user.role,
         "exp": datetime.now(timezone.utc) + timedelta(
             minutes=lifetime
         )
@@ -290,3 +290,34 @@ def update_profile():
         "email": user.email,
         "created_at": user.created_at.isoformat() + "Z"
     }), 200
+
+
+@auth_bp.get("/admin/users")
+@require_auth
+def list_users():
+    current_user = db.session.get(
+        User, g.current_user_id
+    )
+
+    if current_user is None:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    if current_user.role != "admin":
+        return jsonify({
+            "error": "Forbidden"
+        }), 403
+
+    users = db.session.execute(
+        db.select(User).order_by(User.id)
+    ).scalars().all()
+
+    return jsonify([
+        {
+            "id": user.id,
+            "email": user.email,
+            "created_at": user.created_at.isoformat() + "Z"
+        }
+        for user in users
+    ]), 200
