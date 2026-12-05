@@ -183,3 +183,110 @@ def login():
     )
 
     return jsonify({"token": token}), 200
+
+
+@auth_bp.get("/profile")
+@require_auth
+def get_profile():
+    user = db.session.get(User, g.current_user_id)
+
+    if user is None:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at.isoformat() + "Z"
+    }), 200
+
+
+@auth_bp.patch("/profile")
+@require_auth
+def update_profile():
+    user = db.session.get(User, g.current_user_id)
+
+    if user is None:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "A valid JSON object is required"
+        }), 400
+
+    allowed_fields = {"email"}
+
+    if not data:
+        return jsonify({
+            "error": "At least one field is required"
+        }), 400
+
+    if set(data) - allowed_fields:
+        return jsonify({
+            "error": "Disallowed profile fields"
+        }), 400
+
+    email = data.get("email")
+
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({
+            "error": "Email is required"
+        }), 400
+
+    email = email.strip().lower()
+
+    if not 3 <= len(email) <= 254:
+        return jsonify({
+            "error": "Email must be between 3 and 254 characters"
+        }), 400
+
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return jsonify({
+            "error": "Invalid email format"
+        }), 400
+
+    existing_user = db.session.execute(
+        db.select(User).where(
+            User.email == email,
+            User.id != user.id
+        )
+    ).scalar_one_or_none()
+
+    if existing_user is not None:
+        return jsonify({
+            "error": "Email already registered"
+        }), 409
+
+    user.email = email
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+
+        existing_user = db.session.execute(
+            db.select(User).where(
+                User.email == email,
+                User.id != g.current_user_id
+            )
+        ).scalar_one_or_none()
+
+        if existing_user is not None:
+            return jsonify({
+                "error": "Email already registered"
+            }), 409
+
+        raise
+
+    db.session.refresh(user)
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at.isoformat() + "Z"
+    }), 200
