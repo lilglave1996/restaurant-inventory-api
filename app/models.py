@@ -22,3 +22,42 @@ class User(db.Model):
         default="user",
         server_default="user"
     )
+
+
+class InventoryItem(db.Model):
+    __tablename__ = "inventory_items"
+
+    __table_args__ = (
+        db.CheckConstraint(
+            "quantity >= 0",
+            name="ck_inventory_items_quantity_nonnegative"
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    name = db.Column(db.String(120), nullable=False)
+
+    quantity = db.Column(db.Numeric(10, 2), nullable=False)
+
+    unit = db.Column(db.String(30), nullable=False)
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id"),
+        nullable=False,
+        index=True
+    )
+
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        server_default=db.func.now()
+    )
+
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        server_default=db.func.now(),
+        onupdate=db.func.now()
+    )
