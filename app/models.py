@@ -22,6 +22,7 @@ class User(db.Model):
         default="user",
         server_default="user"
     )
+    inventory_items = db.relationship("InventoryItem", back_populates="user")
 
 
 class InventoryItem(db.Model):
@@ -61,3 +62,4 @@ class InventoryItem(db.Model):
         server_default=db.func.now(),
         onupdate=db.func.now()
     )
+    user = db.relationship("User", back_populates="inventory_items")
