@@ -1,4 +1,3 @@
-from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
@@ -6,6 +5,10 @@ from sqlalchemy.exc import IntegrityError
 from app.auth import require_auth
 from app.extensions import db
 from app.models import InventoryItem, User
+from app.validation import (
+    ValidationError,
+    validate_inventory_payload,
+)
 
 
 inventory_bp = Blueprint(
@@ -43,70 +46,14 @@ def list_inventory_items():
 def create_inventory_item():
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict):
-        return jsonify({
-            "error": "A valid JSON object is required"
-        }), 400
-
-    allowed_fields = {"name", "quantity", "unit"}
-
-    if set(data) - allowed_fields:
-        return jsonify({
-            "error": "Only name, quantity, and unit are allowed"
-        }), 400
-
-    name = data.get("name")
-    quantity = data.get("quantity")
-    unit = data.get("unit")
-
-    if not isinstance(name, str) or not name.strip():
-        return jsonify({"error": "Name is required"}), 400
-
-    name = name.strip()
-
-    if len(name) > 120:
-        return jsonify({
-            "error": "Name must not exceed 120 characters"
-        }), 400
-
-    if not isinstance(unit, str) or not unit.strip():
-        return jsonify({"error": "Unit is required"}), 400
-
-    unit = unit.strip()
-
-    if len(unit) > 30:
-        return jsonify({
-            "error": "Unit must not exceed 30 characters"
-        }), 400
-
-    if isinstance(quantity, bool) or not isinstance(
-        quantity, (int, float, str)
-    ):
-        return jsonify({
-            "error": "Quantity must be a valid number"
-        }), 400
-
     try:
-        quantity = Decimal(str(quantity))
-    except (InvalidOperation, ValueError):
-        return jsonify({
-            "error": "Quantity must be a valid number"
-        }), 400
+        validated = validate_inventory_payload(data)
+    except ValidationError as error:
+        return jsonify({"error": str(error)}), 400
 
-    if not quantity.is_finite() or quantity < 0:
-        return jsonify({
-            "error": "Quantity must be finite and nonnegative"
-        }), 400
-
-    if quantity > Decimal("99999999.99"):
-        return jsonify({
-            "error": "Quantity exceeds the maximum allowed value"
-        }), 400
-
-    if quantity != quantity.quantize(Decimal("0.01")):
-        return jsonify({
-            "error": "Quantity must not exceed two decimal places"
-        }), 400
+    name = validated["name"]
+    quantity = validated["quantity"]
+    unit = validated["unit"]
 
     user = db.session.get(User, g.current_user_id)
 
@@ -182,92 +129,13 @@ def update_inventory_item(item_id):
 
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict):
-        return jsonify({
-            "error": "A valid JSON object is required"
-        }), 400
-
-    if not data:
-        return jsonify({
-            "error": "At least one editable field is required"
-        }), 400
-
-    allowed_fields = {"name", "quantity", "unit"}
-
-    if set(data) - allowed_fields:
-        return jsonify({
-            "error": "Only name, quantity, and unit are allowed"
-        }), 400
-
-    updates = {}
-
-    if "name" in data:
-        name = data["name"]
-
-        if not isinstance(name, str) or not name.strip():
-            return jsonify({
-                "error": "Name is required"
-            }), 400
-
-        name = name.strip()
-
-        if len(name) > 120:
-            return jsonify({
-                "error": "Name must not exceed 120 characters"
-            }), 400
-
-        updates["name"] = name
-
-    if "unit" in data:
-        unit = data["unit"]
-
-        if not isinstance(unit, str) or not unit.strip():
-            return jsonify({
-                "error": "Unit is required"
-            }), 400
-
-        unit = unit.strip()
-
-        if len(unit) > 30:
-            return jsonify({
-                "error": "Unit must not exceed 30 characters"
-            }), 400
-
-        updates["unit"] = unit
-
-    if "quantity" in data:
-        quantity = data["quantity"]
-
-        if isinstance(quantity, bool) or not isinstance(
-            quantity, (int, float, str)
-        ):
-            return jsonify({
-                "error": "Quantity must be a valid number"
-            }), 400
-
-        try:
-            quantity = Decimal(str(quantity))
-        except (InvalidOperation, ValueError):
-            return jsonify({
-                "error": "Quantity must be a valid number"
-            }), 400
-
-        if not quantity.is_finite() or quantity < 0:
-            return jsonify({
-                "error": "Quantity must be finite and nonnegative"
-            }), 400
-
-        if quantity > Decimal("99999999.99"):
-            return jsonify({
-                "error": "Quantity exceeds the maximum allowed value"
-            }), 400
-
-        if quantity != quantity.quantize(Decimal("0.01")):
-            return jsonify({
-                "error": "Quantity must not exceed two decimal places"
-            }), 400
-
-        updates["quantity"] = quantity
+    try:
+        updates = validate_inventory_payload(
+            data,
+            partial=True
+        )
+    except ValidationError as error:
+        return jsonify({"error": str(error)}), 400
 
     for field, value in updates.items():
         setattr(item, field, value)

@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, jsonify
 
 from app.config import CONFIG_MAP
 from app.extensions import db, migrate
@@ -28,5 +28,18 @@ def create_app(config_name="development"):
     app.register_blueprint(inventory_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
+
+    @app.errorhandler(400)
+    @app.errorhandler(401)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    @app.errorhandler(405)
+    def handle_http_error(error):
+        response = error.get_response()
+        response.set_data(
+            jsonify({"error": error.name}).get_data()
+        )
+        response.content_type = "application/json"
+        return response
 
     return app
