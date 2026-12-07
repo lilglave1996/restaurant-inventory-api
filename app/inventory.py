@@ -146,7 +146,10 @@ def create_inventory_item():
 @inventory_bp.get("/<int:item_id>")
 @require_auth
 def get_inventory_item(item_id):
-    item = db.session.get(InventoryItem, item_id)
+    item = InventoryItem.query.filter_by(
+        id=item_id,
+        user_id=g.current_user_id
+    ).first()
 
     if item is None:
         return jsonify({
@@ -167,7 +170,10 @@ def get_inventory_item(item_id):
 @inventory_bp.patch("/<int:item_id>")
 @require_auth
 def update_inventory_item(item_id):
-    item = db.session.get(InventoryItem, item_id)
+    item = InventoryItem.query.filter_by(
+        id=item_id,
+        user_id=g.current_user_id
+    ).first()
 
     if item is None:
         return jsonify({
@@ -290,7 +296,10 @@ def update_inventory_item(item_id):
 @inventory_bp.delete("/<int:item_id>")
 @require_auth
 def delete_inventory_item(item_id):
-    item = db.session.get(InventoryItem, item_id)
+    item = InventoryItem.query.filter_by(
+        id=item_id,
+        user_id=g.current_user_id
+    ).first()
 
     if item is None:
         return jsonify({
