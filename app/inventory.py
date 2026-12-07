@@ -141,3 +141,24 @@ def create_inventory_item():
         "created_at": item.created_at.isoformat() + "Z",
         "updated_at": item.updated_at.isoformat() + "Z"
     }), 201
+
+
+@inventory_bp.get("/<int:item_id>")
+@require_auth
+def get_inventory_item(item_id):
+    item = db.session.get(InventoryItem, item_id)
+
+    if item is None:
+        return jsonify({
+            "error": "Inventory item not found"
+        }), 404
+
+    return jsonify({
+        "id": item.id,
+        "name": item.name,
+        "quantity": str(item.quantity),
+        "unit": item.unit,
+        "user_id": item.user_id,
+        "created_at": item.created_at.isoformat() + "Z",
+        "updated_at": item.updated_at.isoformat() + "Z"
+    }), 200
