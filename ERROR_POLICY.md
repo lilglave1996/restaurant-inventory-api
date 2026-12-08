@@ -13,7 +13,7 @@ error message explains the reason for the failure.
 ## Factory-Level Error Handlers
 
 The application factory registers JSON error handlers for
-HTTP 400, 401, 403, 404, and 405.
+HTTP 400, 401, 403, 404, 405, and 500.
 
 These handlers convert framework-generated HTTP exceptions
 into JSON responses instead of Flask's default HTML error pages.
@@ -97,6 +97,7 @@ the project's role-based HTTP 403 behavior.
 | 404 | Missing or inaccessible resource |
 | 405 | Unsupported HTTP method |
 | 409 | Registration conflict |
+| 500 | Internal server error |
 
 ## Verification Results
 
@@ -123,9 +124,33 @@ Test passwords and JWTs were redacted from the verification
 output. The disposable inventory item was deleted after testing.
 The two test user accounts remain in the development database.
 
+## HTTP 500 Error Handling
+
+The application factory also registers an HTTP 500 handler
+using the shared JSON error response implementation.
+
+Both explicit HTTP 500 exceptions and unexpected application
+exceptions return HTTP 500 with Content-Type application/json
+and the following generic response:
+
+`{"error": "Internal Server Error"}`
+
+Unexpected exceptions are logged internally by Flask without
+exposing exception messages or tracebacks in the client response.
+
+Verification included:
+
+- Explicit HTTP 500 exception test passed.
+- Unexpected RuntimeError test passed.
+- Internal exception details were not exposed to clients.
+- Health endpoint regression test passed.
+- All four temporary-server live HTTP checks passed.
+- Temporary test server shut down after verification.
+- No permanent error-triggering routes were added.
+
 ## Current Scope
 
-Factory-level JSON error handlers cover the five registered
+Factory-level JSON error handlers cover the six registered
 HTTP status codes rather than every possible HTTP exception.
 
 Inventory authorization intentionally uses HTTP 404.

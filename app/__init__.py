@@ -34,6 +34,7 @@ def create_app(config_name="development"):
     @app.errorhandler(403)
     @app.errorhandler(404)
     @app.errorhandler(405)
+    @app.errorhandler(500)
     def handle_http_error(error):
         response = error.get_response()
         response.set_data(
