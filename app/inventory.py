@@ -21,24 +21,92 @@ inventory_bp = Blueprint(
 @inventory_bp.get("")
 @require_auth
 def list_inventory_items():
-    items = db.session.execute(
-        db.select(InventoryItem).where(
+    defaults = {
+        "page": 1,
+        "per_page": 10,
+    }
+
+    limits = {
+        "page": 1000000,
+        "per_page": 100,
+    }
+
+    params = {}
+
+    for name, default in defaults.items():
+        values = request.args.getlist(name)
+
+        if not values:
+            params[name] = default
+            continue
+
+        if len(values) != 1:
+            return jsonify({
+                "error": f"{name} must be provided only once"
+            }), 400
+
+        raw = values[0]
+
+        if not raw.isascii() or not raw.isdecimal():
+            return jsonify({
+                "error": f"{name} must be a positive integer"
+            }), 400
+
+        try:
+            value = int(raw)
+        except ValueError:
+            return jsonify({
+                "error": f"{name} must be a valid integer"
+            }), 400
+
+        if value < 1 or value > limits[name]:
+            return jsonify({
+                "error": (
+                    f"{name} must be between "
+                    f"1 and {limits[name]}"
+                )
+            }), 400
+
+        params[name] = value
+
+    page = params["page"]
+    per_page = params["per_page"]
+
+    statement = (
+        db.select(InventoryItem)
+        .where(
             InventoryItem.user_id == g.current_user_id
         )
-    ).scalars().all()
+        .order_by(InventoryItem.id.asc())
+    )
 
-    return jsonify([
-        {
-            "id": item.id,
-            "name": item.name,
-            "quantity": str(item.quantity),
-            "unit": item.unit,
-            "user_id": item.user_id,
-            "created_at": item.created_at.isoformat() + "Z",
-            "updated_at": item.updated_at.isoformat() + "Z"
-        }
-        for item in items
-    ]), 200
+    pagination = db.paginate(
+        statement,
+        page=page,
+        per_page=per_page,
+        max_per_page=limits["per_page"],
+        error_out=False,
+        count=True,
+    )
+
+    return jsonify({
+        "items": [
+            {
+                "id": item.id,
+                "name": item.name,
+                "quantity": str(item.quantity),
+                "unit": item.unit,
+                "user_id": item.user_id,
+                "created_at": item.created_at.isoformat() + "Z",
+                "updated_at": item.updated_at.isoformat() + "Z"
+            }
+            for item in pagination.items
+        ],
+        "page": pagination.page,
+        "per_page": pagination.per_page,
+        "total": pagination.total,
+        "pages": pagination.pages,
+    }), 200
 
 
 @inventory_bp.post("")
