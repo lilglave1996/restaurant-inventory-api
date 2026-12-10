@@ -175,3 +175,122 @@ The application currently contains the initial Flask
 structure and inventory blueprint. Inventory routes,
 database models, and authentication functionality will
 be implemented in later development stages.
+
+## Docker Compose with PostgreSQL
+
+The Restaurant Inventory API supports a containerized
+environment using Docker Compose with two services:
+
+- web: Flask API served by Gunicorn on port 8000.
+- db: PostgreSQL 16 database server.
+
+### Environment Configuration
+
+For a fresh installation, create a local environment file:
+
+```bash
+cp -n .env.example .env
+chmod 600 .env
+```
+
+Configure JWT_SECRET, POSTGRES_USER, POSTGRES_PASSWORD,
+and POSTGRES_DB in the local .env file before starting
+the services. Use a strong, URL-safe PostgreSQL password,
+such as a randomly generated hexadecimal value.
+
+The Compose configuration constructs DATABASE_URL using
+the postgresql+psycopg driver and the db service hostname
+instead of localhost.
+
+The .env file is excluded from Git and the Docker build
+context. Only .env.example, containing placeholder
+credentials, is committed.
+
+### Build and Start Services
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+PostgreSQL uses a pg_isready healthcheck. The web service
+waits until the database becomes healthy before starting.
+
+The API is published at http://127.0.0.1:8000.
+PostgreSQL is accessible through the internal Compose
+network without publishing its port to the host.
+
+### Apply Database Migrations
+
+```bash
+docker compose exec web flask \
+  --app "app:create_app(config_name='production')" \
+  db upgrade
+```
+
+Verify the migration revision:
+
+```bash
+docker compose exec web flask \
+  --app "app:create_app(config_name='production')" \
+  db current
+```
+
+### Verify API Health
+
+```bash
+curl -i http://127.0.0.1:8000/health
+```
+
+Expected response: HTTP 200 OK with {"status":"ok"}.
+
+### Inspect Service Logs
+
+```bash
+docker compose logs db
+docker compose logs web
+```
+
+### Stop and Recreate Services
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+PostgreSQL data is stored in the named postgres_data
+volume mounted at /var/lib/postgresql/data.
+
+Removing and recreating the containers does not remove
+the named volume. Existing user accounts and inventory
+records remain available after recreation.
+
+WARNING: docker compose down -v removes the named
+volume and its stored database records. Do not use
+this option unless intentionally resetting the database.
+
+### Verified Results
+
+The following operations were successfully tested
+against the containerized PostgreSQL database:
+
+- PostgreSQL healthcheck: PASS
+- Gunicorn production startup: PASS
+- Database migrations: 19a41c204c76 (head)
+- API health endpoint: HTTP 200
+- User registration: HTTP 201
+- User login: HTTP 200
+- Authenticated inventory creation: HTTP 201
+- Authenticated inventory retrieval: HTTP 200
+- Container removal and recreation: PASS
+- Existing user login after recreation: HTTP 200
+- Persisted inventory retrieval: HTTP 200
+- Original and persisted inventory records match: PASS
+
+The persistence test confirmed that all returned
+inventory fields, including creation and update
+timestamps, remained unchanged after both containers
+were removed and recreated.
+
+JWT secrets, database passwords, and authentication
+tokens were not included in the verification output.
