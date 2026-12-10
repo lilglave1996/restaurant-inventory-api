@@ -5,3 +5,7 @@ __pycache__/
 instance/
 *.db
 .DS_Store
+
+# Environment files containing secrets
+.env.*
+!.env.example
